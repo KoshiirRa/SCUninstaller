@@ -15,4 +15,7 @@ internal sealed class DiscoveryReport
     public int ClientCount => Clients.Count;
     public int RegistryKeyCount => RegistryKeys.Count;
     public int FileItemCount => FileItems.Count;
+
+    public bool HasItems =>
+        ProcessCount + ServiceCount + ClientCount + RegistryKeyCount + FileItemCount > 0;
 }

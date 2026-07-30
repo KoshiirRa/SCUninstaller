@@ -12,8 +12,20 @@ internal static class ClientUninstaller
 {
     private const int UninstallTimeoutMs = 120000;
 
+    // MSI exit codes that indicate a successful or already-complete uninstall.
+    private static readonly HashSet<int> SuccessfulMsiExitCodes = new()
+    {
+        0,     // ERROR_SUCCESS
+        1605,  // ERROR_UNKNOWN_PRODUCT - product not installed / already removed
+        1614,  // ERROR_PRODUCT_UNINSTALLED
+        3010,  // ERROR_SUCCESS_REBOOT_REQUIRED
+        1641   // ERROR_SUCCESS_REBOOT_INITIATED
+    };
+
     public static void UninstallAll(UninstallLogger logger, RemovalResult result)
     {
+        var processedCommands = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
         foreach (var client in ClientDiscovery.FindAll())
         {
             var uninstallCommand = !string.IsNullOrWhiteSpace(client.QuietUninstallString)
@@ -28,10 +40,16 @@ internal static class ClientUninstaller
                 continue;
             }
 
+            if (!processedCommands.Add(uninstallCommand.Trim()))
+            {
+                logger.LogInfo($"Skipping duplicate uninstall entry for {client.DisplayName}.");
+                continue;
+            }
+
             try
             {
-                var startInfo = BuildStartInfo(uninstallCommand);
-                using var process = Process.Start(startInfo);
+                var command = BuildStartInfo(uninstallCommand);
+                using var process = Process.Start(command.StartInfo);
                 if (process == null)
                 {
                     throw new InvalidOperationException("Process failed to start.");
@@ -51,9 +69,15 @@ internal static class ClientUninstaller
                     throw new TimeoutException("Uninstall timed out after 120 seconds.");
                 }
 
-                if (process.ExitCode != 0)
+                if (!IsSuccessfulUninstallExitCode(process.ExitCode, command.IsMsi))
                 {
                     throw new InvalidOperationException($"Uninstall exited with code {process.ExitCode}.");
+                }
+
+                if (process.ExitCode == 1605)
+                {
+                    logger.LogInfo(
+                        $"Client {client.DisplayName} uninstall returned 1605 (product already removed).");
                 }
 
                 logger.LogClientUninstalled(client.DisplayName);
@@ -67,7 +91,23 @@ internal static class ClientUninstaller
         }
     }
 
-    private static ProcessStartInfo BuildStartInfo(string uninstallCommand)
+    private static bool IsSuccessfulUninstallExitCode(int exitCode, bool isMsi)
+    {
+        if (exitCode == 0)
+        {
+            return true;
+        }
+
+        return isMsi && SuccessfulMsiExitCodes.Contains(exitCode);
+    }
+
+    private sealed class UninstallCommand
+    {
+        public ProcessStartInfo StartInfo { get; init; } = null!;
+        public bool IsMsi { get; init; }
+    }
+
+    private static UninstallCommand BuildStartInfo(string uninstallCommand)
     {
         uninstallCommand = uninstallCommand.Trim();
 
@@ -88,12 +128,16 @@ internal static class ClientUninstaller
                 arguments += " /qn /norestart";
             }
 
-            return new ProcessStartInfo
+            return new UninstallCommand
             {
-                FileName = "msiexec.exe",
-                Arguments = arguments,
-                UseShellExecute = false,
-                CreateNoWindow = true
+                IsMsi = true,
+                StartInfo = new ProcessStartInfo
+                {
+                    FileName = "msiexec.exe",
+                    Arguments = arguments,
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                }
             };
         }
 
@@ -104,12 +148,16 @@ internal static class ClientUninstaller
             {
                 var fileName = uninstallCommand.Substring(1, closingQuote - 1);
                 var arguments = uninstallCommand.Substring(closingQuote + 1).Trim();
-                return new ProcessStartInfo
+                return new UninstallCommand
                 {
-                    FileName = fileName,
-                    Arguments = arguments,
-                    UseShellExecute = false,
-                    CreateNoWindow = true
+                    IsMsi = IsMsiExecutable(fileName) || ContainsMsiUninstallArguments(arguments),
+                    StartInfo = new ProcessStartInfo
+                    {
+                        FileName = fileName,
+                        Arguments = arguments,
+                        UseShellExecute = false,
+                        CreateNoWindow = true
+                    }
                 };
             }
         }
@@ -117,20 +165,41 @@ internal static class ClientUninstaller
         var commandSpaceIndex = uninstallCommand.IndexOf(' ');
         if (commandSpaceIndex > 0)
         {
-            return new ProcessStartInfo
+            var fileName = uninstallCommand.Substring(0, commandSpaceIndex);
+            var arguments = uninstallCommand.Substring(commandSpaceIndex + 1);
+            return new UninstallCommand
             {
-                FileName = uninstallCommand.Substring(0, commandSpaceIndex),
-                Arguments = uninstallCommand.Substring(commandSpaceIndex + 1),
-                UseShellExecute = false,
-                CreateNoWindow = true
+                IsMsi = IsMsiExecutable(fileName) || ContainsMsiUninstallArguments(arguments),
+                StartInfo = new ProcessStartInfo
+                {
+                    FileName = fileName,
+                    Arguments = arguments,
+                    UseShellExecute = false,
+                    CreateNoWindow = true
+                }
             };
         }
 
-        return new ProcessStartInfo
+        return new UninstallCommand
         {
-            FileName = uninstallCommand,
-            UseShellExecute = false,
-            CreateNoWindow = true
+            IsMsi = IsMsiExecutable(uninstallCommand),
+            StartInfo = new ProcessStartInfo
+            {
+                FileName = uninstallCommand,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            }
         };
+    }
+
+    private static bool IsMsiExecutable(string fileName)
+    {
+        return fileName.EndsWith("msiexec.exe", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static bool ContainsMsiUninstallArguments(string arguments)
+    {
+        return arguments.IndexOf("/x", StringComparison.OrdinalIgnoreCase) >= 0 ||
+               arguments.IndexOf("/uninstall", StringComparison.OrdinalIgnoreCase) >= 0;
     }
 }

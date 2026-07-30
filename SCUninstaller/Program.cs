@@ -29,6 +29,19 @@ internal static class Program
             var report = orchestrator.DiscoverAll();
             orchestrator.PrintReport(report);
 
+            if (!report.HasItems)
+            {
+                orchestrator.PrintNothingFound();
+                logger.LogInfo("No ScreenConnect client references found.");
+
+                if (!silent)
+                {
+                    orchestrator.WaitForClose();
+                }
+
+                return 0;
+            }
+
             var shouldRemove = silent || orchestrator.PromptForConfirmation();
             if (!shouldRemove)
             {

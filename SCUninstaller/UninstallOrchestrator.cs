@@ -27,7 +27,7 @@ internal sealed class UninstallOrchestrator
 
         _logger.LogInfo(
             $"Discovery complete: {report.ProcessCount} processes, {report.ServiceCount} services, " +
-            $"{report.ClientCount} clients, {report.RegistryKeyCount} registry keys, {report.FileItemCount} files/folders.");
+            $"{report.ClientCount} clients, {report.RegistryKeyCount} registry keys, {report.FileItemCount} files.");
 
         return report;
     }
@@ -35,14 +35,19 @@ internal sealed class UninstallOrchestrator
     public void PrintReport(DiscoveryReport report)
     {
         Console.WriteLine();
-        Console.WriteLine("ScreenConnect Uninstaller");
-        Console.WriteLine("=========================");
-        Console.WriteLine($"Processes:         {report.ProcessCount}");
-        Console.WriteLine($"Services:          {report.ServiceCount}");
-        Console.WriteLine($"Installed clients: {report.ClientCount}");
-        Console.WriteLine($"Registry keys:     {report.RegistryKeyCount}");
-        Console.WriteLine($"Files/folders:     {report.FileItemCount}");
+        Console.WriteLine("ScreenConnect Client References Found");
+        Console.WriteLine("=======================================");
+        Console.WriteLine($"Processes:     {report.ProcessCount}");
+        Console.WriteLine($"Services:      {report.ServiceCount}");
+        Console.WriteLine($"Clients:       {report.ClientCount}");
+        Console.WriteLine($"Registry keys: {report.RegistryKeyCount}");
+        Console.WriteLine($"Files:         {report.FileItemCount}");
         Console.WriteLine();
+    }
+
+    public void PrintNothingFound()
+    {
+        Console.WriteLine("No ScreenConnect client references were found on this computer.");
     }
 
     public bool PromptForConfirmation()
