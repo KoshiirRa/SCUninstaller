@@ -103,8 +103,8 @@ internal static class ClientUninstaller
 
     private sealed class UninstallCommand
     {
-        public ProcessStartInfo StartInfo { get; init; } = null!;
-        public bool IsMsi { get; init; }
+        public ProcessStartInfo StartInfo { get; set; } = null!;
+        public bool IsMsi { get; set; }
     }
 
     private static UninstallCommand BuildStartInfo(string uninstallCommand)
