@@ -62,7 +62,7 @@ Silent mode automatically confirms removal, performs no prompts, and exits when 
 
 When confirmed (or in silent mode), removal runs in this order:
 
-1. Kill running ScreenConnect processes (`ScreenConnect.ClientService.exe`, `ScreenConnect.WindowsClient.exe`)
+1. Kill running ScreenConnect processes (`ScreenConnect.ClientService.exe`, `ScreenConnect.WindowsClient.exe`, `ScreenConnect.WindowsBackstageShell.exe`)
 2. Uninstall registered ScreenConnect clients via their uninstall strings
 3. Re-scan and remove remaining services, registry keys, and files
 
@@ -72,6 +72,7 @@ When confirmed (or in silent mode), removal runs in this order:
 
 - `ScreenConnect.ClientService.exe`
 - `ScreenConnect.WindowsClient.exe`
+- `ScreenConnect.WindowsBackstageShell.exe`
 
 ### Services and clients
 

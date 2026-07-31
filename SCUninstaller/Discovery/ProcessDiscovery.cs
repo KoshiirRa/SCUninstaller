@@ -13,7 +13,7 @@ internal static class ProcessDiscovery
         var results = new List<ProcessInfo>();
         var seen = new HashSet<int>();
 
-        foreach (var processName in new[] { Constants.ProcessClientService, Constants.ProcessWindowsClient })
+        foreach (var processName in Constants.ProcessNames)
         {
             Process[] processes;
             try
