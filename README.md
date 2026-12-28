@@ -101,6 +101,10 @@ Items whose names start with `ScreenConnect Client` (including thumbprint suffix
 
 For each ScreenConnect Client product found, the tool also removes the Windows Installer bookkeeping that causes MSI error 1714 (*"The older version of ScreenConnect Client (...) cannot be removed"*): the `UserData\S-1-5-18\Products\<packed GUID>` key, `Classes\Installer\Features\<packed GUID>`, the product's value under `Classes\Installer\UpgradeCodes\*` and `UserData\S-1-5-18\Components\*`, and the cached `.msi` in `%WINDIR%\Installer`. MSI uninstall exit codes 1612, 1619, 1620, 1706 and 1714 fall through to this cleanup instead of being reported as errors. Per-user installs (other `UserData` SIDs) are not handled.
 
+### Locked and in-use files
+
+If a file or folder cannot be deleted (access denied), the tool takes ownership (`takeown /A /R`), resets the ACL and grants BUILTIN\Administrators full control (`icacls`, by SID, called by full path so a broken `PATH` doesn't matter), then retries. Anything still locked, such as a DLL loaded by a running process, is scheduled for deletion at the next reboot and listed under "Reboot required". Reparse points (junctions/symlinks) are never recursed into for ACL changes.
+
 ## Logging
 
 All actions are logged to:

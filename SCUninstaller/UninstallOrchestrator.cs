@@ -101,6 +101,7 @@ internal sealed class UninstallOrchestrator
         if (result.Success)
         {
             Console.WriteLine("ScreenConnect uninstall completed successfully.");
+            PrintPendingReboot(result);
             return;
         }
 
@@ -108,6 +109,23 @@ internal sealed class UninstallOrchestrator
         foreach (var error in result.Errors)
         {
             Console.WriteLine($"  - {error}");
+        }
+
+        PrintPendingReboot(result);
+    }
+
+    private static void PrintPendingReboot(RemovalResult result)
+    {
+        if (result.PendingReboot.Count == 0)
+        {
+            return;
+        }
+
+        Console.WriteLine();
+        Console.WriteLine($"Reboot required: {result.PendingReboot.Count} item(s) were in use and will be deleted at next restart:");
+        foreach (var path in result.PendingReboot)
+        {
+            Console.WriteLine($"  - {path}");
         }
     }
 
