@@ -22,16 +22,15 @@ internal static class FileRemover
         {
             try
             {
-                if (item.IsDirectory)
+                if (RemoveWithRecovery(item, logger))
                 {
-                    DeleteDirectory(item.Path);
+                    logger.LogFileDeleted(item.Path);
                 }
                 else
                 {
-                    DeleteFile(item.Path);
+                    logger.Write("FILE", $"Scheduled for deletion at reboot: {item.Path}");
+                    result.PendingReboot.Add(item.Path);
                 }
-
-                logger.LogFileDeleted(item.Path);
             }
             catch (Exception ex)
             {
@@ -39,6 +38,47 @@ internal static class FileRemover
                 logger.LogFileError(item.Path, ex.Message);
                 result.AddError(message);
             }
+        }
+    }
+
+    // Returns true when deleted now, false when scheduled for deletion at reboot.
+    internal static bool RemoveWithRecovery(FileItemInfo item, UninstallLogger logger)
+    {
+        try
+        {
+            Delete(item);
+            return true;
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException || ex is IOException)
+        {
+            logger.LogInfo($"Cannot delete {item.Path} ({ex.Message}); taking ownership and retrying.");
+        }
+
+        AccessHelper.TakeOwnershipAndGrant(item.Path, item.IsDirectory, logger);
+
+        try
+        {
+            Delete(item);
+            return true;
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException || ex is IOException)
+        {
+            logger.LogInfo($"Still cannot delete {item.Path} ({ex.Message}); it is probably in use.");
+        }
+
+        AccessHelper.ScheduleDeleteOnReboot(item.Path, item.IsDirectory);
+        return false;
+    }
+
+    private static void Delete(FileItemInfo item)
+    {
+        if (item.IsDirectory)
+        {
+            DeleteDirectory(item.Path);
+        }
+        else
+        {
+            DeleteFile(item.Path);
         }
     }
 
