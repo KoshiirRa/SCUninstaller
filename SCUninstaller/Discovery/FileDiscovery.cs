@@ -31,27 +31,136 @@ internal static class FileDiscovery
         return FindClientPrefixDirectories(ProgramFilesX86, FileItemType.ProgramFolder);
     }
 
+    // ClickOnce layout under %LOCALAPPDATA%\Apps\2.0:
+    //   <r1>\<r2>\<appFolder>\          application files (the part we identify by content)
+    //   <r1>\<r2>\Manifests\<appFolder>.*  manifests for that app
+    //   Data\<r1>\<r2>\<appFolder>\    per-app data
+    // Only <appFolder>s that contain ScreenConnect binaries, plus the same-named
+    // manifests and data folders, are returned. Other ClickOnce apps are never touched.
     public static List<FileItemInfo> FindClickOnceFolders(UninstallLogger? logger = null)
     {
         var results = new List<FileItemInfo>();
 
         foreach (var userDirectory in GetUserDirectories())
         {
-            var clickOncePath = Path.Combine(userDirectory, "AppData", "Local", "Apps", "2.0");
-            if (!Directory.Exists(clickOncePath))
+            var root = Path.Combine(userDirectory, "AppData", "Local", "Apps", "2.0");
+            if (!Directory.Exists(root))
             {
                 continue;
             }
 
-            results.Add(new FileItemInfo
+            try
             {
-                Type = FileItemType.ClickOnceFolder,
-                Path = clickOncePath,
-                IsDirectory = true
-            });
+                var appFolderNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+                foreach (var r1 in Directory.GetDirectories(root))
+                {
+                    if (string.Equals(Path.GetFileName(r1), "Data", StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    foreach (var r2 in Directory.GetDirectories(r1))
+                    {
+                        foreach (var appDir in Directory.GetDirectories(r2))
+                        {
+                            if (!IsScreenConnectClickOnceApp(appDir))
+                            {
+                                continue;
+                            }
+
+                            appFolderNames.Add(Path.GetFileName(appDir));
+                            results.Add(new FileItemInfo
+                            {
+                                Type = FileItemType.ClickOnceFolder,
+                                Path = appDir,
+                                IsDirectory = true
+                            });
+                        }
+                    }
+                }
+
+                if (appFolderNames.Count > 0)
+                {
+                    AddClickOnceCompanions(root, appFolderNames, results);
+                }
+            }
+            catch (Exception ex)
+            {
+                logger?.LogInfo($"Skipped ClickOnce scan under {root}: {ex.Message}");
+            }
         }
 
         return results;
+    }
+
+    private static bool IsScreenConnectClickOnceApp(string appDirectory)
+    {
+        try
+        {
+            return Directory.GetFiles(appDirectory, "ScreenConnect.*").Length > 0;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static void AddClickOnceCompanions(
+        string root,
+        HashSet<string> appFolderNames,
+        List<FileItemInfo> results)
+    {
+        // Manifests: <r1>\<r2>\Manifests\<appFolder>.* (files named after the app folder)
+        foreach (var r1 in Directory.GetDirectories(root))
+        {
+            var isData = string.Equals(Path.GetFileName(r1), "Data", StringComparison.OrdinalIgnoreCase);
+
+            foreach (var r2 in Directory.GetDirectories(r1))
+            {
+                if (isData)
+                {
+                    // Data\<r1>\<r2>\<appFolder>\
+                    foreach (var r3 in Directory.GetDirectories(r2))
+                    {
+                        foreach (var dataDir in Directory.GetDirectories(r3))
+                        {
+                            if (appFolderNames.Contains(Path.GetFileName(dataDir)))
+                            {
+                                results.Add(new FileItemInfo
+                                {
+                                    Type = FileItemType.ClickOnceFolder,
+                                    Path = dataDir,
+                                    IsDirectory = true
+                                });
+                            }
+                        }
+                    }
+
+                    continue;
+                }
+
+                var manifests = Path.Combine(r2, "Manifests");
+                if (!Directory.Exists(manifests))
+                {
+                    continue;
+                }
+
+                foreach (var file in Directory.GetFiles(manifests))
+                {
+                    var name = Path.GetFileNameWithoutExtension(file);
+                    if (appFolderNames.Contains(name))
+                    {
+                        results.Add(new FileItemInfo
+                        {
+                            Type = FileItemType.ClickOnceFolder,
+                            Path = file,
+                            IsDirectory = false
+                        });
+                    }
+                }
+            }
+        }
     }
 
     public static List<FileItemInfo> FindUserConfigFolders()

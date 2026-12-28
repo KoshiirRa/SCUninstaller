@@ -24,10 +24,12 @@ internal sealed class UninstallOrchestrator
         report.Clients.AddRange(ClientDiscovery.FindAll());
         report.RegistryKeys.AddRange(RegistryDiscovery.FindAll());
         report.FileItems.AddRange(FileDiscovery.FindAll(_logger));
+        report.InstallerRecords.AddRange(InstallerRecordDiscovery.FindAll());
 
         _logger.LogInfo(
             $"Discovery complete: {report.ProcessCount} processes, {report.ServiceCount} services, " +
-            $"{report.ClientCount} clients, {report.RegistryKeyCount} registry keys, {report.FileItemCount} files.");
+            $"{report.ClientCount} clients, {report.RegistryKeyCount} registry keys, {report.FileItemCount} files, " +
+            $"{report.InstallerRecordCount} installer records.");
 
         return report;
     }
@@ -42,6 +44,7 @@ internal sealed class UninstallOrchestrator
         Console.WriteLine($"Clients:       {report.ClientCount}");
         Console.WriteLine($"Registry keys: {report.RegistryKeyCount}");
         Console.WriteLine($"Files:         {report.FileItemCount}");
+        Console.WriteLine($"Installer recs: {report.InstallerRecordCount}");
         Console.WriteLine();
     }
 
@@ -81,8 +84,10 @@ internal sealed class UninstallOrchestrator
         _logger.LogInfo("Step 2: Uninstalling ScreenConnect clients.");
         ClientUninstaller.UninstallAll(_logger, result);
 
-        _logger.LogInfo("Step 3: Removing remaining services, registry keys, and files.");
+        _logger.LogInfo("Step 3: Removing remaining services, installer records, registry keys, and files.");
         ServiceRemover.RemoveAll(_logger, result);
+        // Must run before RegistryRemover: it finds product ids via the Uninstall/Products keys.
+        InstallerRecordRemover.RemoveAll(_logger, result);
         RegistryRemover.RemoveAll(_logger, result);
         FileRemover.RemoveAll(_logger, result);
 

@@ -91,11 +91,15 @@ Items whose names start with `ScreenConnect Client` (including thumbprint suffix
 | Type | Location |
 |------|----------|
 | Program folders | `C:\Program Files (x86)\ScreenConnect Client (...)` |
-| ClickOnce folders | `C:\Users\{User}\AppData\Local\Apps\2.0\` (entire tree per user) |
+| ClickOnce app folders | Only app folders under `C:\Users\{User}\AppData\Local\Apps\2.0\<r1>\<r2>\` that contain `ScreenConnect.*` files, plus the same-named manifests (`...\Manifests\`) and data folders (`Apps\2.0\Data\...`). Other ClickOnce apps are left alone. |
 | User config folders | `C:\Users\{User}\AppData\Local\ScreenConnect Client (...)` |
 | System config folders | `C:\Windows\SysWOW64\config\systemprofile\AppData\Local\ScreenConnect Client (...)` |
 | System temp folders | `C:\Windows\SystemTemp\ScreenConnect\` |
 | Download files | `C:\Users\{User}\Downloads\` files containing `ScreenConnect` in the filename |
+
+### Windows Installer records (forced cleanup)
+
+For each ScreenConnect Client product found, the tool also removes the Windows Installer bookkeeping that causes MSI error 1714 (*"The older version of ScreenConnect Client (...) cannot be removed"*): the `UserData\S-1-5-18\Products\<packed GUID>` key, `Classes\Installer\Features\<packed GUID>`, the product's value under `Classes\Installer\UpgradeCodes\*` and `UserData\S-1-5-18\Components\*`, and the cached `.msi` in `%WINDIR%\Installer`. MSI uninstall exit codes 1612, 1619, 1620, 1706 and 1714 fall through to this cleanup instead of being reported as errors. Per-user installs (other `UserData` SIDs) are not handled.
 
 ## Logging
 
