@@ -91,7 +91,7 @@ Items whose names start with `ScreenConnect Client` (including thumbprint suffix
 | Type | Location |
 |------|----------|
 | Program folders | `C:\Program Files (x86)\ScreenConnect Client (...)` |
-| ClickOnce folders | `C:\Users\{User}\AppData\Local\Apps\2.0\` (entire tree per user) |
+| ClickOnce app folders | Only app folders under `C:\Users\{User}\AppData\Local\Apps\2.0\<r1>\<r2>\` that contain `ScreenConnect.*` files, plus the same-named manifests (`...\Manifests\`) and data folders (`Apps\2.0\Data\...`). Other ClickOnce apps are left alone. |
 | User config folders | `C:\Users\{User}\AppData\Local\ScreenConnect Client (...)` |
 | System config folders | `C:\Windows\SysWOW64\config\systemprofile\AppData\Local\ScreenConnect Client (...)` |
 | System temp folders | `C:\Windows\SystemTemp\ScreenConnect\` |
