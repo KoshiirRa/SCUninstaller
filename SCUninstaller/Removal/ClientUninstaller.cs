@@ -22,6 +22,17 @@ internal static class ClientUninstaller
         1641   // ERROR_SUCCESS_REBOOT_INITIATED
     };
 
+    // The old MSI cannot be uninstalled normally (cached package missing/corrupt, no source).
+    // Not an error: the forced cleanup in step 3 removes the leftovers directly.
+    private static readonly HashSet<int> ForcedCleanupMsiExitCodes = new()
+    {
+        1612,  // ERROR_INSTALL_SOURCE_ABSENT
+        1619,  // ERROR_INSTALL_PACKAGE_OPEN_FAILED
+        1620,  // ERROR_INSTALL_PACKAGE_INVALID
+        1706,  // ERROR_NO_VALID_SOURCE
+        1714   // ERROR_UNINSTALL_FAILURE: older version cannot be removed
+    };
+
     public static void UninstallAll(UninstallLogger logger, RemovalResult result)
     {
         var processedCommands = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -67,6 +78,14 @@ internal static class ClientUninstaller
                     }
 
                     throw new TimeoutException("Uninstall timed out after 120 seconds.");
+                }
+
+                if (command.IsMsi && ForcedCleanupMsiExitCodes.Contains(process.ExitCode))
+                {
+                    logger.LogInfo(
+                        $"Client {client.DisplayName} uninstall returned {process.ExitCode}; " +
+                        "falling back to forced cleanup.");
+                    continue;
                 }
 
                 if (!IsSuccessfulUninstallExitCode(process.ExitCode, command.IsMsi))
